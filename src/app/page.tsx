@@ -1,69 +1,407 @@
-import Image from "next/image";
+"use client";
+import { useState, useEffect, useRef } from 'react';
+
+type Msg = { id: number; role: 'user' | 'ai'; text: string };
+type SysAgent = {
+  id: number; icon: string; name: string; status: 'active' | 'pause' | 'error';
+  summary: { label: string; value: string }[];
+  actions: { time: string; text: string }[];
+};
 
 export default function Home() {
+  const [themeMix, setThemeMix] = useState(0);
+  const [isTaskflowActive, setIsTaskflowActive] = useState(false);
+  const [isAgentsOpen, setIsAgentsOpen] = useState(false);
+  const [webActive, setWebActive] = useState(false);
+  const [messages, setMessages] = useState<Msg[]>([
+    { id: 1, role: 'ai', text: 'Привет, Андрей! Я готов работать. Задай любой вопрос или опиши задачу.' },
+  ]);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+  const [openAgentId, setOpenAgentId] = useState<number | null>(null);
+  const [inputText, setInputText] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [appearingId, setAppearingId] = useState<number | null>(null);
+
+  // Счётчик вместо Date.now() — ключи гарантированно уникальны
+  const idCounter = useRef(2);
+  const nextId = () => idCounter.current++;
+
+  const isAtBottomRef = useRef(true);
+  const chatAreaRef = useRef<HTMLDivElement>(null);
+
+  const systemAgents: SysAgent[] = [
+    {
+      id: 1, icon: '📧', name: 'Почтовый агент', status: 'active',
+      summary: [{ label: 'Обработано', value: '47' }, { label: 'Отвечено', value: '32' }, { label: 'Очередь', value: '3' }],
+      actions: [
+        { time: '14:20', text: 'Автоответ отправлен заказчику по объекту "ЖК Северный"' },
+        { time: '13:05', text: 'Письмо от директора переслано Иванову' },
+        { time: '11:40', text: 'Помечено как важное: счёт от поставщика бетона' },
+      ],
+    },
+    {
+      id: 2, icon: '💬', name: 'Макс-агент', status: 'pause',
+      summary: [{ label: 'Ответов', value: '18' }, { label: 'Эскалаций', value: '2' }, { label: 'Статус', value: 'Пауза' }],
+      actions: [
+        { time: '12:15', text: 'Ответил Петрову по графику съёмки' },
+        { time: '10:30', text: 'Сложный кейс эскалирован на руководителя' },
+      ],
+    },
+    {
+      id: 3, icon: '📊', name: 'Табличный агент', status: 'active',
+      summary: [{ label: 'Строк', value: '1 240' }, { label: 'Дубликатов', value: '0' }, { label: 'Синхр.', value: '5 табл.' }],
+      actions: [
+        { time: '15:00', text: 'Синхронизировал реестр объектов с 1С' },
+        { time: '09:00', text: 'Проверил дубликаты в смете "Южный"' },
+      ],
+    },
+    {
+      id: 4, icon: '📝', name: 'Отчётный агент', status: 'error',
+      summary: [{ label: 'Отчётов', value: '8' }, { label: 'Ошибок', value: '1' }, { label: 'Расписание', value: 'Пт 17:00' }],
+      actions: [
+        { time: '17:00', text: '❌ Не удалось отправить сводный отчёт: таймаут SMTP' },
+        { time: 'Пт 17:00', text: 'Еженедельный отчёт директору отправлен' },
+      ],
+    },
+  ];
+
+  const globalDot = (() => {
+    if (systemAgents.some(a => a.status === 'error')) return 'error';
+    if (systemAgents.some(a => a.status === 'active')) return 'active';
+    return 'pause';
+  })();
+
+  const activeAgent = systemAgents.find(a => a.id === openAgentId);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--theme-mix', themeMix + '%');
+    document.body.classList.toggle('taskflow-active', isTaskflowActive);
+    document.body.classList.toggle('web-mode', webActive);
+  }, [themeMix, isTaskflowActive, webActive]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (openAgentId !== null) setOpenAgentId(null);
+        else if (isAgentsOpen) setIsAgentsOpen(false);
+        else if (isTaskflowActive) setIsTaskflowActive(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openAgentId, isAgentsOpen, isTaskflowActive]);
+
+  // ===== АВТОСКРОЛЛ: следим за последним сообщением =====
+  // Если пользователь и так внизу — держим окно прижатым к низу
+  // на КАЖДОЕ изменение текста. Без таймеров и флагов — они и ломали прокрутку.
+  const lastMsgText = messages[messages.length - 1]?.text;
+  useEffect(() => {
+    const el = chatAreaRef.current;
+    if (!el || !isAtBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [lastMsgText, messages.length, isLoading]);
+
+  // ===== ВСЕ ФУНКЦИИ — В ОДНОМ МЕСТЕ =====
+
+  const toggleTheme = () => setThemeMix(prev => prev > 50 ? 0 : 100);
+
+  const handleChatScroll = () => {
+    const el = chatAreaRef.current;
+    if (!el) return;
+    // Если пользователь у дна — автоскролл продолжает работать.
+    // Открутился выше 60px — перестаём таскать его вниз.
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    isAtBottomRef.current = atBottom;
+    setIsAtBottom(atBottom);
+  };
+
+  const triggerAppear = (id: number) => {
+    setAppearingId(id);
+    setTimeout(() => setAppearingId(null), 1800);
+  };
+
+  const copyMessage = async (m: Msg) => {
+    try { await navigator.clipboard.writeText(m.text); } catch { /* fallback */ }
+    setCopiedId(m.id);
+    setTimeout(() => setCopiedId(null), 600);
+  };
+
+  const deleteMessage = (id: number) => {
+    setRemovingId(id);
+    setTimeout(() => {
+      setMessages(prev => prev.filter(m => m.id !== id));
+      setRemovingId(null);
+    }, 400);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleSend = async () => {
+    const text = inputText.trim();
+    if (!text || isLoading) return;
+
+    const userMsg: Msg = { id: nextId(), role: 'user', text };
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
+    setInputText('');
+    setIsLoading(true);
+    // перед отправкой пользователь точно у низа — включаем автоскролл
+    isAtBottomRef.current = true;
+    setIsAtBottom(true);
+    requestAnimationFrame(() => {
+      const el = chatAreaRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+
+    const aiMsgId = nextId();
+    setMessages(prev => [...prev, { id: aiMsgId, role: 'ai', text: '' }]);
+    triggerAppear(aiMsgId);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: newMessages.map(m => ({ role: m.role, content: m.text })),
+        }),
+      });
+
+      if (!res.ok) throw new Error('API error');
+
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let aiText = '';
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? ''; // неполный JSON ждёт следующего чанка
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const parsed = JSON.parse(line);
+            if (parsed.message?.content) {
+              aiText += parsed.message.content;
+              setMessages(prev =>
+                prev.map(m => (m.id === aiMsgId ? { ...m, text: aiText } : m))
+              );
+            }
+          } catch { /* битая строка — пропускаем */ }
+        }
+      }
+    } catch (e) {
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === aiMsgId
+            ? { ...m, text: `⚠️ Ошибка: ${e instanceof Error ? e.message : 'не удалось подключиться к Ollama'}. Убедись, что Ollama запущен.` }
+            : m
+        )
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // ===== РЕНДЕР =====
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <aside className="left-panel">
+        <div className="left-top">
+          <div className="new-chat-row">
+            <span className="new-chat-label">Новый чат</span>
+            <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+          </div>
+          <div className="search-box">
+            <input type="text" placeholder="Поиск по истории..." />
+            <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>История</div>
+          <div className="chat-list">
+            <div className="chat-item active"><span>Анализ договора поставки</span><span className="date">29.10</span></div>
+            <div className="chat-item"><span>Служебная записка ИТ</span><span className="date">28.10</span></div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="left-bottom">
+          <div className="section-title">Работа с документами</div>
+          {['📄 Шаблоны', '✉️ Письма', '⚙️ Обработка', '👁️ Распознавание', '📥 Извлечение данных', '✍️ Заполнение', '🏷️ Классификация', '📝 Упрощение', '🔄 Преобразование'].map((item, i) => (
+            <div key={i} className="doc-tool-text">{item}</div>
+          ))}
         </div>
-      </main>
-    </div>
+      </aside>
+
+      <div className="center-wrap">
+        <div className="center">
+          <div className="top-bar">
+            <select><option>Локальная сеть</option><option>OpenAI</option></select>
+            <select><option>Qwen 3.7</option><option>Qwen 2.5</option></select>
+            <div className={`toggle-btn ${themeMix > 50 ? 'active' : ''}`} onClick={toggleTheme}>
+              <span>Тема</span><div className="switch"></div>
+            </div>
+          </div>
+
+          <div className="chat-area" ref={chatAreaRef} onScroll={handleChatScroll}>
+            {messages.map(m => (
+              <div
+                key={m.id}
+                className={`message ${m.role} ${appearingId === m.id ? 'message-appearing' : ''} ${copiedId === m.id ? 'flash-copied' : ''} ${removingId === m.id ? 'removing' : ''}`}
+              >
+                {/* Без dangerouslySetInnerHTML: переносы делает whiteSpace: pre-wrap */}
+                <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+                {m.text && (
+                  <div className="msg-actions">
+                    <button className="msg-action-btn" title="Копировать" onClick={() => copyMessage(m)}>
+                      <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    </button>
+                    <button className="msg-action-btn" title="Удалить" onClick={() => deleteMessage(m.id)}>
+                      <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {isLoading && lastMsgText === '' && (
+              <div className="message ai">
+                <div className="typing-indicator"><span></span><span></span><span></span></div>
+              </div>
+            )}
+
+            {!isAtBottom && (
+              <button className="scroll-top-btn visible" onClick={() => chatAreaRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
+                <svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+              </button>
+            )}
+
+            {isLoading && (
+              <div className="ai-thinking">
+                <div className="thinking-orb"></div>
+                <span>ИИ обдумывает ответ...</span>
+              </div>
+            )}
+          </div>
+
+          <div className="input-area">
+            <button className="circle-btn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+            <textarea
+              placeholder="Напишите сообщение... (Enter — отправить, Shift+Enter — новая строка)"
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={isLoading}
+              style={{ minHeight: 46, maxHeight: 200, overflow: 'auto' }}
+            ></textarea>
+            <button
+              className={`circle-btn ${webActive ? 'web-active' : ''}`}
+              title="Поиск в интернете"
+              onClick={() => setWebActive(!webActive)}
+            >
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            </button>
+            <button className="circle-btn"><svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg></button>
+            <button className="circle-btn" onClick={handleSend} disabled={isLoading || !inputText.trim()} style={{ opacity: isLoading || !inputText.trim() ? 0.5 : 1 }}>
+              <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        {activeAgent && (
+          <div className="agent-report">
+            <div className="ar-header">
+              <span className="ar-icon">{activeAgent.icon}</span>
+              <span className="ar-name">{activeAgent.name}</span>
+              <div className={`agent-status ${activeAgent.status === 'pause' ? 'pause' : activeAgent.status === 'error' ? 'error' : ''}`}></div>
+              <button className="icon-btn" onClick={() => setOpenAgentId(null)} style={{ marginLeft: 'auto' }}>
+                <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+              </button>
+            </div>
+            <div className="ar-summary">
+              {activeAgent.summary.map((s, i) => (
+                <div key={i} className="ar-metric"><div className="ar-metric-val">{s.value}</div><div className="ar-metric-label">{s.label}</div></div>
+              ))}
+            </div>
+            <div className="ar-feed-title">Лента действий</div>
+            <div className="ar-feed">
+              {activeAgent.actions.map((a, i) => (
+                <div key={i} className="ar-feed-item"><span className="ar-feed-time">{a.time}</span><span className="ar-feed-text">{a.text}</span></div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <aside className={`right-panel ${isAgentsOpen ? 'agents-open' : ''}`}>
+        <div className="rp-normal">
+          <div className="rp-neuro">
+            <div className="section-title" style={{ marginBottom: 10 }}>Нейрозадачник</div>
+            <button className="expand-btn" onClick={() => setIsTaskflowActive(true)}>
+              Развернуть задачник
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+            <div className="neuro-card">
+              <div className="neuro-header"><span>🏢</span><span>Отдел: Строительство</span><div className="neuro-status"></div></div>
+              <div className="neuro-grid">
+                <div className="neuro-metric"><span className="label">👷 Работников</span><span className="value">6</span></div>
+                <div className="neuro-metric"><span className="label">📋 Задач</span><span className="value">60</span></div>
+                <div className="neuro-metric"><span className="label">✅ Закрыто</span><span className="value">45</span></div>
+                <div className="neuro-metric"><span className="label">⏱ Сэкономлено</span><span className="value">12ч 40м</span></div>
+                <div className="neuro-metric"><span className="label">🚀 Эффективность</span><span className="value" style={{ color: 'var(--status-active)' }}>89%</span></div>
+                <div className="neuro-metric"><span className="label">⚠️ Просрочено</span><span className="value" style={{ color: 'var(--status-error)' }}>2</span></div>
+              </div>
+            </div>
+            <div className="mini-task" onClick={() => setIsTaskflowActive(true)}>
+              <div className="mini-task-title">👷 Иванов — Проверка объекта</div>
+              <div className="mini-task-meta"><span>🟢 В работе</span><span>⏱ 2ч 15мин</span></div>
+            </div>
+            <div className="ai-oneliner">⚠️ <b>ИИ:</b> у Петрова дедлайн через 40 мин — он не успеет</div>
+          </div>
+
+          <div className="agents-trigger" onClick={() => setIsAgentsOpen(true)}>
+            <span className="at-icon">🤖</span>
+            <div className="at-info">
+              <span className="at-name">Агенты</span>
+              <span className="at-count">
+                <span className={`at-dot ${globalDot}`}></span>
+                <span>{systemAgents.length} агента</span>
+              </span>
+            </div>
+            <span className="at-arrow"><svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></span>
+          </div>
+        </div>
+
+        <div className="rp-agents-list">
+          <div className="ral-header">
+            <button className="icon-btn" onClick={() => setIsAgentsOpen(false)}>
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <span className="ral-title">🤖 Агенты</span>
+          </div>
+          <div className="ral-scroll">
+            {systemAgents.map(a => (
+              <div key={a.id} className="agent-card" onClick={() => setOpenAgentId(a.id)}>
+                <div className="agent-header">
+                  <span className="agent-icon">{a.icon}</span>
+                  <span className="agent-name">{a.name}</span>
+                  <div className={`agent-status ${a.status === 'pause' ? 'pause' : a.status === 'error' ? 'error' : ''}`}></div>
+                </div>
+                <div className="agent-last-action"><strong>{a.status === 'active' ? 'Активен' : a.status === 'pause' ? 'Пауза' : 'Ошибка'}</strong> — {a.actions[0].text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
