@@ -26,6 +26,10 @@ export default function Home() {
 
   // Счётчик вместо Date.now() — ключи гарантированно уникальны
   const idCounter = useRef(2);
+  const appearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const nextId = () => idCounter.current++;
 
   const isAtBottomRef = useRef(true);
@@ -92,6 +96,13 @@ export default function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [openAgentId, isAgentsOpen, isTaskflowActive]);
+  useEffect(() => {
+    return () => {
+      if (appearTimerRef.current) clearTimeout(appearTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (removeTimerRef.current) clearTimeout(removeTimerRef.current);
+    };
+  }, []);
 
   // ===== АВТОСКРОЛЛ: следим за последним сообщением =====
   // Если пользователь и так внизу — держим окно прижатым к низу
@@ -117,24 +128,35 @@ export default function Home() {
     setIsAtBottom(atBottom);
   };
 
-  const triggerAppear = (id: number) => {
+    const triggerAppear = (id: number) => {
+    if (appearTimerRef.current) clearTimeout(appearTimerRef.current);
     setAppearingId(id);
-    setTimeout(() => setAppearingId(null), 1800);
+    appearTimerRef.current = setTimeout(() => {
+      setAppearingId(null);
+      appearTimerRef.current = null;
+    }, 1800);
   };
 
   const copyMessage = async (m: Msg) => {
     try { await navigator.clipboard.writeText(m.text); } catch { /* fallback */ }
     setCopiedId(m.id);
-    setTimeout(() => setCopiedId(null), 600);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedId(null);
+      copyTimerRef.current = null;
+    }, 600);
   };
 
   const deleteMessage = (id: number) => {
     setRemovingId(id);
-    setTimeout(() => {
+    if (removeTimerRef.current) clearTimeout(removeTimerRef.current);
+    removeTimerRef.current = setTimeout(() => {
       setMessages(prev => prev.filter(m => m.id !== id));
       setRemovingId(null);
+      removeTimerRef.current = null;
     }, 400);
   };
+
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -174,8 +196,9 @@ export default function Home() {
       });
 
       if (!res.ok) throw new Error('API error');
+      if (!res.body) throw new Error('Пустой ответ от сервера');
 
-      const reader = res.body!.getReader();
+      const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let aiText = '';
       let buffer = '';
