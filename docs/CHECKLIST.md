@@ -23,7 +23,20 @@
 - [ ] 1.6. Правая панель: кнопка «🤖 Нейрозадачник» с shimmer, блок статистики, мини-карточка текущей задачи, ИИ-совет одной строкой
 - [ ] 1.7. Развёртывание задачника на весь экран (accordion) + свитч ролей меняет контент задачника
 - [ ] 1.8. Исправить layout.tsx: заменить <html lang="en"> на <html lang="ru">
-- [ ]1.9. Очистка таймеров: в каждом useEffect, где создаётся setTimeout,возвращать функцию очистки (return () => clearTimeout(id))
+- [ ] 1.9. Очистка таймеров: в каждом useEffect, где создаётся setTimeout,возвращать функцию очистки (return () => clearTimeout(id))
+- [ ] 1.9. Очистка таймеров в page.tsx: triggerAppear, copyMessage, deleteMessage —хранить id таймеров в useRef, clearTimeout при размонтировании и при повторном вызове (защита от гонки таймеров)
+- [ ] 1.10. Проверка res.body в handleSend: if (!res.body) throw new Error(...)
+- [ ] 1.11. Вынести systemAgents и globalDot из компонента page.tsx на уровень модуля (константы, useMemo не нужен — данные статические)
+- [ ] 1.12. Обновить PROJECT_STATE.md: подключена реальная Ollama (этап 3 начат раньше плана) — после проверки route.ts
+- [ ] 1.13. route.ts: вынести OLLAMA_URL и MODEL в переменные окружения(process.env), создать .env.example с теми же ключами
+- [ ] 1.14. route.ts: валидация messages — if (!Array.isArray(messages) || messages.length === 0) → 400
+- [ ] 1.15. route.ts: catch (e: unknown) вместо catch (e: any)
+- [ ] 1.16. route.ts: проверка ollamaRes.body перед проксированием потока
+- [ ] 1.17. route.ts: таймаут запроса к Ollama (AbortController, 180 секунд)
+- [ ] 1.18. route.ts: заменить заголовок Content-Type на application/x-ndjson,убрать лишний Connection: keep-alive
+- [ ] 1.19. route.ts: обрезка истории до последних N сообщений (N = 30),предотвращение переполнения контекста модели
+
+
       
 
 ## Этап 2 — БД и API
@@ -44,6 +57,7 @@
 - [ ] 3.3. Dropdown «Модель» читает список установленных моделей из Ollama
 - [ ] 3.4. Кнопка WEB: при включении запрос в Tavily, контекст добавляется в промпт
 - [ ] 3.5. Пульсирующий индикатор на 🌐, пока идёт реальный поиск
+- [ ] 3.6. remains
 
 ## Этап 4 — FastAPI: документы, RAG, агенты
 
