@@ -1,5 +1,5 @@
-"use client";
-import { useState, useEffect, useRef } from 'react';
+"use client"; // «переключатель» переносит компонент в браузер
+import { useState, useEffect, useRef } from 'react'; // Импортируем три "крючка" (hooks) из React:
 
 type Msg = { id: number; role: 'user' | 'ai'; text: string };
 type SysAgent = {
@@ -8,21 +8,21 @@ type SysAgent = {
   actions: { time: string; text: string }[];
 };
 
-export default function Home() {
-  const [themeMix, setThemeMix] = useState(0);
-  const [isTaskflowActive, setIsTaskflowActive] = useState(false);
-  const [isAgentsOpen, setIsAgentsOpen] = useState(false);
-  const [webActive, setWebActive] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([
+export default function Home() {   // главный компонент страницы
+  const [themeMix, setThemeMix] = useState(0); // положение переключателя темы
+  const [isTaskflowActive, setIsTaskflowActive] = useState(false); // Режим "Нейрозадачник на весь экран" — открыт или нет
+  const [isAgentsOpen, setIsAgentsOpen] = useState(false); // Открыт ли список агентов в правой панели
+  const [webActive, setWebActive] = useState(false); // Кнопка 🌐 "поиск в интернете" — включена или нет
+  const [messages, setMessages] = useState<Msg[]>([ // messages — сам чат: массив сообщений.
     { id: 1, role: 'ai', text: 'Привет, Андрей! Я готов работать. Задай любой вопрос или опиши задачу.' },
   ]);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [removingId, setRemovingId] = useState<number | null>(null);
-  const [openAgentId, setOpenAgentId] = useState<number | null>(null);
-  const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isAtBottom, setIsAtBottom] = useState(true);
-  const [appearingId, setAppearingId] = useState<number | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null); // id сообщения, которое сейчас "скопировано" (для вспышки)
+  const [removingId, setRemovingId] = useState<number | null>(null);  // id сообщения, которое удаляется (для анимации исчезновения)
+  const [openAgentId, setOpenAgentId] = useState<number | null>(null); // id агента, чья карточка открыта в центре
+  const [inputText, setInputText] = useState('');  // что сейчас напечатано в поле ввода
+  const [isLoading, setIsLoading] = useState(false); // ИИ сейчас печатает ответ?
+  const [isAtBottom, setIsAtBottom] = useState(true);  // пользователь сейчас видит низ чата?
+  const [appearingId, setAppearingId] = useState<number | null>(null); // id сообщения, которое "появляется" (анимация въезда)
 
   // Счётчик вместо Date.now() — ключи гарантированно уникальны
   const idCounter = useRef(2);
@@ -30,12 +30,12 @@ export default function Home() {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const removeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const nextId = () => idCounter.current++;
+  const nextId = () => idCounter.current++;  // функция "дай следующий номер сообщения"
 
-  const isAtBottomRef = useRef(true);
-  const chatAreaRef = useRef<HTMLDivElement>(null);
+  const isAtBottomRef = useRef(true);   // мгновенная копия флага "пользователь у дна"
+  const chatAreaRef = useRef<HTMLDivElement>(null); // ссылка на DOM-элемент области чата
 
-  const systemAgents: SysAgent[] = [
+  const systemAgents: SysAgent[] = [   // systemAgents — демо-данные четырёх системных агентов (пока без БД, захардкожено)
     {
       id: 1, icon: '📧', name: 'Почтовый агент', status: 'active',
       summary: [{ label: 'Обработано', value: '47' }, { label: 'Отвечено', value: '32' }, { label: 'Очередь', value: '3' }],
@@ -71,23 +71,23 @@ export default function Home() {
     },
   ];
 
-  const globalDot = (() => {
+  const globalDot = (() => { // globalDot — общая точка статуса всех агентов
     if (systemAgents.some(a => a.status === 'error')) return 'error';
     if (systemAgents.some(a => a.status === 'active')) return 'active';
     return 'pause';
   })();
 
-  const activeAgent = systemAgents.find(a => a.id === openAgentId);
+  const activeAgent = systemAgents.find(a => a.id === openAgentId);  // activeAgent — тот агент, чья карточка сейчас открыта в центре экрана
 
-  useEffect(() => {
+  useEffect(() => { // Этот эффект синхронизирует состояния с CSS: меняет переменную темы
     document.documentElement.style.setProperty('--theme-mix', themeMix + '%');
     document.body.classList.toggle('taskflow-active', isTaskflowActive);
     document.body.classList.toggle('web-mode', webActive);
   }, [themeMix, isTaskflowActive, webActive]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+    const onKey = (e: KeyboardEvent) => {   // Этот эффект вешает обработчик клавиши Escape:
+      if (e.key === 'Escape') {             // закрывает по очереди — сначала карточку агента, потом список агентов, потом задачник
         if (openAgentId !== null) setOpenAgentId(null);
         else if (isAgentsOpen) setIsAgentsOpen(false);
         else if (isTaskflowActive) setIsTaskflowActive(false);
@@ -96,7 +96,7 @@ export default function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [openAgentId, isAgentsOpen, isTaskflowActive]);
-  useEffect(() => {
+  useEffect(() => { // Этот эффект срабатывает один раз при появлении компонента и возвращает функцию уборки: снимаем все три таймера, если пользователь ушёл со страницы
     return () => {
       if (appearTimerRef.current) clearTimeout(appearTimerRef.current);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -116,7 +116,7 @@ export default function Home() {
 
   // ===== ВСЕ ФУНКЦИИ — В ОДНОМ МЕСТЕ =====
 
-  const toggleTheme = () => setThemeMix(prev => prev > 50 ? 0 : 100);
+  const toggleTheme = () => setThemeMix(prev => prev > 50 ? 0 : 100);  // Обработчик прокрутки чата: определяем, у дна ли пользователь
 
   const handleChatScroll = () => {
     const el = chatAreaRef.current;
@@ -127,8 +127,8 @@ export default function Home() {
     isAtBottomRef.current = atBottom;
     setIsAtBottom(atBottom);
   };
-
-    const triggerAppear = (id: number) => {
+        // Появление сообщения: вешаем класс анимации "влёта" и снимаем его через 1.8 секунды
+    const triggerAppear = (id: number) => { 
     if (appearTimerRef.current) clearTimeout(appearTimerRef.current);
     setAppearingId(id);
     appearTimerRef.current = setTimeout(() => {
@@ -136,7 +136,7 @@ export default function Home() {
       appearTimerRef.current = null;
     }, 1800);
   };
-
+        // Копирование текста сообщения в буфер обмена + короткая вспышка-подтверждение
   const copyMessage = async (m: Msg) => {
     try { await navigator.clipboard.writeText(m.text); } catch { /* fallback */ }
     setCopiedId(m.id);
@@ -146,7 +146,7 @@ export default function Home() {
       copyTimerRef.current = null;
     }, 600);
   };
-
+       // Удаление сообщения: сначала анимация исчезновения, потом реальное удаление из массива
   const deleteMessage = (id: number) => {
     setRemovingId(id);
     if (removeTimerRef.current) clearTimeout(removeTimerRef.current);
@@ -157,23 +157,23 @@ export default function Home() {
     }, 400);
   };
 
-
+         // Enter — отправить, Shift+Enter — новая строка
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
   };
-
+    // ===== ОТПРАВКА СООБЩЕНИЯ =====
   const handleSend = async () => {
-    const text = inputText.trim();
-    if (!text || isLoading) return;
+    const text = inputText.trim(); //обрезает пробелы и переводы строк
+    if (!text || isLoading) return;  //двойная проверка перед выходом
 
-    const userMsg: Msg = { id: nextId(), role: 'user', text };
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
-    setInputText('');
-    setIsLoading(true);
+    const userMsg: Msg = { id: nextId(), role: 'user', text }; //собираем объект строго по типу
+    const newMessages = [...messages, userMsg]; // не мутируем старый массив, а создаём новый: старый остаётся нетронутым — так React видит изменение и перерисовывает. Именно поэтому результат кладём в новую константу — она нам ещё понадобится для запроса
+    setMessages(newMessages); //сообщение пользователя мгновенно появилось в чате (не дожидаясь ответа сервера);
+    setInputText('');         //поле ввода очищается
+    setIsLoading(true);       //включаем индикатор «ИИ обдумывает» и блокируем повторную отправку.
     // перед отправкой пользователь точно у низа — включаем автоскролл
     isAtBottomRef.current = true;
     setIsAtBottom(true);
@@ -182,11 +182,11 @@ export default function Home() {
       if (el) el.scrollTop = el.scrollHeight;
     });
 
-    const aiMsgId = nextId();
-    setMessages(prev => [...prev, { id: aiMsgId, role: 'ai', text: '' }]);
-    triggerAppear(aiMsgId);
+    const aiMsgId = nextId(); // получаем уникальный номер для будущего ответа ИИ заранее
+    setMessages(prev => [...prev, { id: aiMsgId, role: 'ai', text: '' }]); //добавляем в чат пустое сообщение ИИ прямо сейчас
+    triggerAppear(aiMsgId); //запускаем анимацию «влёта» для этого сообщения
 
-    try {
+    try {     // Отправляем POST-запрос на наш API-роут, всю историю — в JSON
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -194,11 +194,11 @@ export default function Home() {
           messages: newMessages.map(m => ({ role: m.role, content: m.text })),
         }),
       });
-
+           // Проверяем статус ответа и наличие потока данных
       if (!res.ok) throw new Error('API error');
       if (!res.body) throw new Error('Пустой ответ от сервера');
-
-      const reader = res.body.getReader();
+            // Открываем читателя потока и декодер байтов в текст
+      const reader = res.body!.getReader();
       const decoder = new TextDecoder();
       let aiText = '';
       let buffer = '';
@@ -207,24 +207,24 @@ export default function Home() {
         const { done, value } = await reader.read();
         if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
+        buffer += decoder.decode(value, { stream: true }); //доклеиваем новый кусок к остатку прошлого;
+        const lines = buffer.split('\n');    //режем всё по переводам строки
         buffer = lines.pop() ?? ''; // неполный JSON ждёт следующего чанка
 
-        for (const line of lines) {
-          if (!line.trim()) continue;
+        for (const line of lines) { //перебираем готовые строки
+          if (!line.trim()) continue; //пропуск пустых строк
           try {
-            const parsed = JSON.parse(line);
+            const parsed = JSON.parse(line); //если строка всё-таки битая, молча пропускаем
             if (parsed.message?.content) {
-              aiText += parsed.message.content;
-              setMessages(prev =>
+              aiText += parsed.message.content; //накапливаем текст ответа
+              setMessages(prev =>   //обновляет только пузырь  map возвращает прежние сообщения как есть ИИ растёт на экране по живому
                 prev.map(m => (m.id === aiMsgId ? { ...m, text: aiText } : m))
               );
             }
           } catch { /* битая строка — пропускаем */ }
         }
       }
-    } catch (e) {
+    } catch (e) { //настоящий объект ошибки
       setMessages(prev =>
         prev.map(m =>
           m.id === aiMsgId
@@ -232,8 +232,8 @@ export default function Home() {
             : m
         )
       );
-    } finally {
-      setIsLoading(false);
+    } finally { // блок, который выполнится в любом случае: и при успехе, и после ошибки
+      setIsLoading(false); //гасим индикатор, разблокируем поле ввода
     }
   };
 
@@ -241,18 +241,18 @@ export default function Home() {
 
   return (
     <>
-      <aside className="left-panel">
+      <aside className="left-panel"> {/* ЛЕВАЯ ПАНЕЛЬ: история чатов + инструменты работы с документами */}
         <div className="left-top">
-          <div className="new-chat-row">
+          <div className="new-chat-row"> {/* Ряд "Новый чат" с кнопкой-плюсиком */}
             <span className="new-chat-label">Новый чат</span>
             <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
           </div>
-          <div className="search-box">
+          <div className="search-box"> {/* Строка поиска по истории */}
             <input type="text" placeholder="Поиск по истории..." />
             <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>История</div>
-          <div className="chat-list">
+          <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>История</div> {/* Заголовок секции истории */}
+          <div className="chat-list"> {/* Демо-история чатов: два элемента, первый — активный */}
             <div className="chat-item active"><span>Анализ договора поставки</span><span className="date">29.10</span></div>
             <div className="chat-item"><span>Служебная записка ИТ</span><span className="date">28.10</span></div>
           </div>
