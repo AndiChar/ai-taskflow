@@ -4,6 +4,7 @@ import { AutoSizeTextarea } from '@/components/AutoSizeTextarea';
 
 
 type Msg = { id: number; role: 'user' | 'ai'; text: string };
+type Chat = { id: number; title: string; date: string };
 type SysAgent = {
   id: number; icon: string; name: string; status: 'active' | 'pause' | 'error';
   summary: { label: string; value: string }[];
@@ -27,6 +28,16 @@ export default function Home() {   // главный компонент стра
   const [isLoading, setIsLoading] = useState(false); // ИИ сейчас печатает ответ?
   const [isAtBottom, setIsAtBottom] = useState(true);  // пользователь сейчас видит низ чата?
   const [appearingId, setAppearingId] = useState<number | null>(null); // id сообщения, которое "появляется" (анимация въезда)
+  
+  // ===== ЛЕВАЯ ПАНЕЛЬ: чаты и поиск =====
+  const [chats, setChats] = useState<Chat[]>([
+    { id: 1, title: 'Анализ договора поставки', date: '29.10' },
+    { id: 2, title: 'Служебная записка ИТ', date: '28.10' },
+  ]);
+  const [activeChatId, setActiveChatId] = useState<number | null>(1);
+  const [searchOpen, setSearchOpen] = useState(false);   // поиск раскрыт?
+  const [searchQuery, setSearchQuery] = useState('');   // текст поиска
+
 
   // Счётчик вместо Date.now() — ключи гарантированно уникальны
   const idCounter = useRef(2);
@@ -120,8 +131,26 @@ export default function Home() {   // главный компонент стра
 
 
   // ===== ВСЕ ФУНКЦИИ — В ОДНОМ МЕСТЕ =====
+  // ===== ЛЕВАЯ ПАНЕЛЬ =====
+  // Новый чат: очищаем область чата до приветствия, снимаем выделение истории
+  const handleNewChat = () => {
+    setMessages([{ id: nextId(), role: 'ai', text: 'Новый чат. Задай любой вопрос или опиши задачу.' }]);
+    setActiveChatId(null);
+    setInputText('');
+  };
 
-  const toggleTheme = () => setThemeMix(prev => prev > 50 ? 0 : 100);  // Обработчик прокрутки чата: определяем, у дна ли пользователь
+  // Раскрыть/свернуть поиск; при закрытии чистим запрос
+  const toggleSearch = () => {
+   if (searchOpen) setSearchQuery('');
+    setSearchOpen(!searchOpen);
+  };
+// Переключение тёмной/светлой темы
+  const toggleTheme = () => setThemeMix(prev => prev > 50 ? 0 : 100);
+
+  // Фильтр истории по запросу
+  const filteredChats = chats.filter(c =>
+    c.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
+ );
 
   const handleChatScroll = () => {
     const el = chatAreaRef.current;
@@ -263,17 +292,40 @@ export default function Home() {   // главный компонент стра
 
           <div className="new-chat-row"> {/* Ряд "Новый чат" с кнопкой-плюсиком */}
             <span className="new-chat-label">Новый чат</span>
-            <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+            <button className="icon-btn" onClick={handleNewChat} aria-label="Новый чат">
+              <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            </button>
+
           </div>
-          <div className="search-box"> {/* Строка поиска по истории */}
-            <input type="text" placeholder="Поиск по истории..." />
-            <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+          <div className={`search-box${searchOpen ? ' open' : ''}`}> {/* Строка поиска по истории */}
+            <input
+              type="text"
+              placeholder="Поиск по истории..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              autoFocus={searchOpen}
+            />
+            <button className="icon-btn" onClick={toggleSearch} aria-label="Поиск">
+              <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            </button>
           </div>
+
           <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>История</div> {/* Заголовок секции истории */}
-          <div className="chat-list"> {/* Демо-история чатов: два элемента, первый — активный */}
-            <div className="chat-item active"><span>Анализ договора поставки</span><span className="date">29.10</span></div>
-            <div className="chat-item"><span>Служебная записка ИТ</span><span className="date">28.10</span></div>
-          </div>
+         <div className="chat-list">
+           {filteredChats.length === 0 && (
+             <div className="chat-item empty">Ничего не найдено</div>
+            )}
+            {filteredChats.map(c => (
+              <div
+                key={c.id}
+                className={`chat-item${c.id === activeChatId ? ' active' : ''}`}
+                onClick={() => setActiveChatId(c.id)}
+              >
+                <span>{c.title}</span>
+                <span className="date">{c.date}</span>
+             </div>
+            ))}
+          </div> 
         </div>
         <div className="left-bottom">
           <div className="section-title">Работа с документами</div>
