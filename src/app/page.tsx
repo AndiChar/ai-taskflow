@@ -1,5 +1,7 @@
 "use client"; // «переключатель» переносит компонент в браузер
 import { useState, useEffect, useRef } from 'react'; // Импортируем три "крючка" (hooks) из React:
+import { AutoSizeTextarea } from '@/components/AutoSizeTextarea';
+
 
 type Msg = { id: number; role: 'user' | 'ai'; text: string };
 type SysAgent = {
@@ -10,6 +12,8 @@ type SysAgent = {
 
 export default function Home() {   // главный компонент страницы
   const [themeMix, setThemeMix] = useState(0); // положение переключателя темы
+  const [leftCollapsed, setLeftCollapsed] = useState(false); // Левая панель: false — развернута, true — свернута // Правая панель: false — развернута, true — свернута
+  const [rightCollapsed, setRightCollapsed] = useState(false); // Правая панель: false — развернута, true — свернута
   const [isTaskflowActive, setIsTaskflowActive] = useState(false); // Режим "Нейрозадачник на весь экран" — открыт или нет
   const [isAgentsOpen, setIsAgentsOpen] = useState(false); // Открыт ли список агентов в правой панели
   const [webActive, setWebActive] = useState(false); // Кнопка 🌐 "поиск в интернете" — включена или нет
@@ -109,10 +113,11 @@ export default function Home() {   // главный компонент стра
   // на КАЖДОЕ изменение текста. Без таймеров и флагов — они и ломали прокрутку.
   const lastMsgText = messages[messages.length - 1]?.text;
   useEffect(() => {
-    const el = chatAreaRef.current;
-    if (!el || !isAtBottomRef.current) return;
-    el.scrollTop = el.scrollHeight;
-  }, [lastMsgText, messages.length, isLoading]);
+  const el = chatAreaRef.current;
+  if (!el || !isAtBottomRef.current) return;
+  el.scrollTop = el.scrollHeight;
+}, [messages.length]); // следим только за длиной массива, а не за текстом
+
 
   // ===== ВСЕ ФУНКЦИИ — В ОДНОМ МЕСТЕ =====
 
@@ -241,8 +246,21 @@ export default function Home() {   // главный компонент стра
 
   return (
     <>
-      <aside className="left-panel"> {/* ЛЕВАЯ ПАНЕЛЬ: история чатов + инструменты работы с документами */}
+            <aside className={`left-panel${leftCollapsed ? ' collapsed' : ''}`}>
+        {/* Кнопка-стрелка: сворачивает/разворачивает панель */}
+        <button
+          className="panel-collapse-btn"
+          onClick={() => setLeftCollapsed(prev => !prev)}
+          title={leftCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+        >
+          <svg viewBox="0 0 24 24">
+            {leftCollapsed
+              ? <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" />
+              : <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" />}
+          </svg>
+        </button>
         <div className="left-top">
+
           <div className="new-chat-row"> {/* Ряд "Новый чат" с кнопкой-плюсиком */}
             <span className="new-chat-label">Новый чат</span>
             <button className="icon-btn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
@@ -318,14 +336,17 @@ export default function Home() {   // главный компонент стра
 
           <div className="input-area">
             <button className="circle-btn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
-            <textarea
+            <AutoSizeTextarea
+              className="chat-input-area"
               placeholder="Напишите сообщение... (Enter — отправить, Shift+Enter — новая строка)"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isLoading}
-              style={{ minHeight: 46, maxHeight: 200, overflow: 'auto' }}
-            ></textarea>
+              minRows={1}
+              maxRows={10}
+            />
+
             <button
               className={`circle-btn ${webActive ? 'web-active' : ''}`}
               title="Поиск в интернете"
@@ -365,9 +386,22 @@ export default function Home() {   // главный компонент стра
         )}
       </div>
 
-      <aside className={`right-panel ${isAgentsOpen ? 'agents-open' : ''}`}>
+            <aside className={`right-panel ${isAgentsOpen ? 'agents-open' : ''}${rightCollapsed ? ' collapsed' : ''}`}>
+        {/* Кнопка-стрелка для правой панели: направления зеркальные */}
+        <button
+          className="panel-collapse-btn left-side"
+          onClick={() => setRightCollapsed(prev => !prev)}
+          title={rightCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+        >
+          <svg viewBox="0 0 24 24">
+            {rightCollapsed
+              ? <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" />
+              : <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" />}
+          </svg>
+        </button>
         <div className="rp-normal">
           <div className="rp-neuro">
+
             <div className="section-title" style={{ marginBottom: 10 }}>Нейрозадачник</div>
             <button className="expand-btn" onClick={() => setIsTaskflowActive(true)}>
               Развернуть задачник

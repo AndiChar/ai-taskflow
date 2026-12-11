@@ -80,7 +80,7 @@ body.taskflow-active .rp-normal { display: none; }
 
 .section-title { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; font-weight: 600; }
 
-.left-panel { width: 280px; background: var(--panel-bg); backdrop-filter: blur(20px); border-right: 1px solid var(--panel-border); display: flex; flex-direction: column; transition: all 0.4s cubic-bezier(0.16,1,0.3,1); flex-shrink: 0; }
+.left-panel { position: relative; width: 280px; background: var(--panel-bg); backdrop-filter: blur(20px); border-right: 1px solid var(--panel-border); display: flex; flex-direction: column; transition: all 0.4s cubic-bezier(0.16,1,0.3,1); flex-shrink: 0; }
 .left-top { flex: 1; padding: 20px 16px; padding-left: 36px; overflow-y: auto; border-bottom: 1px solid var(--panel-border); }
 .left-bottom { flex: 1; padding: 20px 16px; overflow-y: auto; }
 .new-chat-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
@@ -113,7 +113,7 @@ body.taskflow-active .rp-normal { display: none; }
 .message.ai { align-self: flex-start; background: var(--bubble-ai); border: 1px solid var(--panel-border); border-bottom-left-radius: 4px; }
 
 .input-area { padding: 16px 20px; border-top: 1px solid var(--panel-border); background: var(--panel-bg); backdrop-filter: blur(20px); display: flex; align-items: center; gap: 12px; position: relative; flex-shrink: 0; }
-.input-area textarea { flex: 1; background: var(--input-bg); border: 1px solid var(--panel-border); color: var(--text); padding: 12px 16px; border-radius: 22px; font-size: 14px; resize: none; height: 46px; font-family: inherit; outline: none; }
+.input-area textarea { flex: 1; background: var(--input-bg); border: 1px solid var(--panel-border); color: var(--text); padding: 12px 16px; border-radius: 22px; font-size: 14px; resize: none; min-height: 46px; font-family: inherit; outline: none; }
 .input-area textarea:focus { border-color: var(--accent); }
 .input-area textarea::placeholder { color: var(--text-dim); }
 .circle-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--btn-bg); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: var(--btn-shadow); transition: all 0.3s ease; flex-shrink: 0; }
@@ -271,20 +271,47 @@ body.web-mode .input-area { box-shadow: inset 0 0 0 1px var(--web-glow), 0 -6px 
 /* ===== КНОПКА ВВЕРХ ===== */
 .scroll-top-btn {
   position: absolute;
-  bottom: 90px;
+  bottom: 24px;
   right: 24px;
-  width: 40px; height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--panel-bg);
-  backdrop-filter: blur(20px);
   border: 1px solid var(--panel-border);
+  color: var(--text);
   cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  z-index: 10;
-  opacity: 0; transform: translateY(10px);
-  transition: all 0.3s;
-  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--btn-shadow);
+  transition: all 0.3s ease;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none; /* чтобы не мешала, пока скрыта */
+  backdrop-filter: blur(10px);
+  z-index: 20;
 }
+
+.scroll-top-btn.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.scroll-top-btn:hover {
+  background: var(--accent);
+  color: var(--btn-icon);
+  box-shadow: var(--btn-hover-shadow);
+  transform: translateY(-4px);
+}
+
+.scroll-top-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
 .scroll-top-btn.visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
 .scroll-top-btn:hover { background: var(--accent); transform: translateY(-2px); }
 .scroll-top-btn svg { width: 18px; height: 18px; fill: var(--text); }
@@ -315,8 +342,110 @@ body.web-mode .input-area { box-shadow: inset 0 0 0 1px var(--web-glow), 0 -6px 
 .ar-feed-text { color: var(--text); line-height: 1.4; }
 
 /* ===== СКРОЛЛБАРЫ ===== */
-.left-top, .left-bottom, .chat-area, .ral-scroll, .ar-feed { scrollbar-width: thin; scrollbar-color: var(--panel-border) transparent; }
-::-webkit-scrollbar { width: 5px; }
+/* Firefox */
+.left-top, .left-bottom, .chat-area, .ral-scroll, .ar-feed {
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-border) transparent;
+}
+
+/* Chrome, Safari, Edge */
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 3px; }
+::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+
+/* Кнопка сворачивания левой панели */
+.panel-collapse-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 44px;
+  border-radius: 8px 0 0 8px;
+  border: 1px solid var(--border-color);
+  border-right: none;
+  background: var(--panel-bg);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  padding: 0;
+}
+
+.panel-collapse-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.panel-collapse-btn:hover {
+  color: var(--text-main);
+}
+
+/* Свернутое состояние панели */
+.left-panel.collapsed {
+  width: 28px;
+  min-width: 28px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.left-panel.collapsed > :not(.panel-collapse-btn) {
+  display: none;
+}
+/* Кнопка на ЛЕВОМ краю правой панели */
+.panel-collapse-btn.left-side {
+  left: 0;
+  right: auto;
+  border-radius: 0 8px 8px 0;
+  border-right: 1px solid var(--panel-border);
+  border-left: none;
+}
+.right-panel.collapsed {
+  width: 28px;
+  min-width: 28px;
+  padding: 0;
+  overflow: hidden;
+}
+/* Свернутое состояние: одинаковая логика для обеих панелей */
+.left-panel.collapsed,
+.right-panel.collapsed {
+  width: 28px;
+  min-width: 28px;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Прячем всё содержимое, кроме самой кнопки-стрелки */
+.left-panel.collapsed > :not(.panel-collapse-btn),
+.right-panel.collapsed > :not(.panel-collapse-btn) {
+  display: none;
+}
+
+/* Страховка: если внутренним блокам где-то задан min-width,
+   он может распирать панель даже при display: none родителей — гасим */
+.left-panel.collapsed .rp-normal,
+.right-panel.collapsed .rp-normal,
+.left-panel.collapsed .left-top,
+.right-panel.collapsed .rp-neuro {
+  width: 0;
+  min-width: 0;
+  display: none;
+}
+.chat-input-area {
+  flex: 1;
+  background: transparent;
+  color: var(--text-main);
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;   /* критично: по этому значению считается высота строк */
+  padding: 12px 14px;
+  box-sizing: border-box;
+  max-height: 240px;
+}
