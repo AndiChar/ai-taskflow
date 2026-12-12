@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-
+import "./taskflow.css";
 export const metadata: Metadata = {
   title: "Нейрозадачник",
   description: "ИИ-платформа с нейро-задачником",

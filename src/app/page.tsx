@@ -1,29 +1,21 @@
 "use client"; // «переключатель» переносит компонент в браузер
 import { useState, useEffect, useRef } from 'react'; // Импортируем три "крючка" (hooks) из React:
 import { AutoSizeTextarea } from '@/components/AutoSizeTextarea';
-
+import TaskflowPanel from '@/components/TaskflowPanel';
 
 type Msg = { id: number; role: 'user' | 'ai'; text: string };
 type Chat = { id: number; title: string; date: string };
-type SysAgent = {
-  id: number; icon: string; name: string; status: 'active' | 'pause' | 'error';
-  summary: { label: string; value: string }[];
-  actions: { time: string; text: string }[];
-};
 
 export default function Home() {   // главный компонент страницы
   const [themeMix, setThemeMix] = useState(0); // положение переключателя темы
   const [leftCollapsed, setLeftCollapsed] = useState(false); // Левая панель: false — развернута, true — свернута // Правая панель: false — развернута, true — свернута
-  const [rightCollapsed, setRightCollapsed] = useState(false); // Правая панель: false — развернута, true — свернута
-  const [isTaskflowActive, setIsTaskflowActive] = useState(false); // Режим "Нейрозадачник на весь экран" — открыт или нет
-  const [isAgentsOpen, setIsAgentsOpen] = useState(false); // Открыт ли список агентов в правой панели
   const [webActive, setWebActive] = useState(false); // Кнопка 🌐 "поиск в интернете" — включена или нет
   const [messages, setMessages] = useState<Msg[]>([ // messages — сам чат: массив сообщений.
     { id: 1, role: 'ai', text: 'Привет, Андрей! Я готов работать. Задай любой вопрос или опиши задачу.' },
   ]);
   const [copiedId, setCopiedId] = useState<number | null>(null); // id сообщения, которое сейчас "скопировано" (для вспышки)
   const [removingId, setRemovingId] = useState<number | null>(null);  // id сообщения, которое удаляется (для анимации исчезновения)
-  const [openAgentId, setOpenAgentId] = useState<number | null>(null); // id агента, чья карточка открыта в центре
+  //const [openAgentId, setOpenAgentId] = useState<number | null>(null); // id агента, чья карточка открыта в центре
   const [inputText, setInputText] = useState('');  // что сейчас напечатано в поле ввода
   const [isLoading, setIsLoading] = useState(false); // ИИ сейчас печатает ответ?
   const [isAtBottom, setIsAtBottom] = useState(true);  // пользователь сейчас видит низ чата?
@@ -50,67 +42,13 @@ export default function Home() {   // главный компонент стра
   const isAtBottomRef = useRef(true);   // мгновенная копия флага "пользователь у дна"
   const chatAreaRef = useRef<HTMLDivElement>(null); // ссылка на DOM-элемент области чата
 
-  const systemAgents: SysAgent[] = [   // systemAgents — демо-данные четырёх системных агентов (пока без БД, захардкожено)
-    {
-      id: 1, icon: '📧', name: 'Почтовый агент', status: 'active',
-      summary: [{ label: 'Обработано', value: '47' }, { label: 'Отвечено', value: '32' }, { label: 'Очередь', value: '3' }],
-      actions: [
-        { time: '14:20', text: 'Автоответ отправлен заказчику по объекту "ЖК Северный"' },
-        { time: '13:05', text: 'Письмо от директора переслано Иванову' },
-        { time: '11:40', text: 'Помечено как важное: счёт от поставщика бетона' },
-      ],
-    },
-    {
-      id: 2, icon: '💬', name: 'Макс-агент', status: 'pause',
-      summary: [{ label: 'Ответов', value: '18' }, { label: 'Эскалаций', value: '2' }, { label: 'Статус', value: 'Пауза' }],
-      actions: [
-        { time: '12:15', text: 'Ответил Петрову по графику съёмки' },
-        { time: '10:30', text: 'Сложный кейс эскалирован на руководителя' },
-      ],
-    },
-    {
-      id: 3, icon: '📊', name: 'Табличный агент', status: 'active',
-      summary: [{ label: 'Строк', value: '1 240' }, { label: 'Дубликатов', value: '0' }, { label: 'Синхр.', value: '5 табл.' }],
-      actions: [
-        { time: '15:00', text: 'Синхронизировал реестр объектов с 1С' },
-        { time: '09:00', text: 'Проверил дубликаты в смете "Южный"' },
-      ],
-    },
-    {
-      id: 4, icon: '📝', name: 'Отчётный агент', status: 'error',
-      summary: [{ label: 'Отчётов', value: '8' }, { label: 'Ошибок', value: '1' }, { label: 'Расписание', value: 'Пт 17:00' }],
-      actions: [
-        { time: '17:00', text: '❌ Не удалось отправить сводный отчёт: таймаут SMTP' },
-        { time: 'Пт 17:00', text: 'Еженедельный отчёт директору отправлен' },
-      ],
-    },
-  ];
-
-  const globalDot = (() => { // globalDot — общая точка статуса всех агентов
-    if (systemAgents.some(a => a.status === 'error')) return 'error';
-    if (systemAgents.some(a => a.status === 'active')) return 'active';
-    return 'pause';
-  })();
-
-  const activeAgent = systemAgents.find(a => a.id === openAgentId);  // activeAgent — тот агент, чья карточка сейчас открыта в центре экрана
-
+  
   useEffect(() => { // Этот эффект синхронизирует состояния с CSS: меняет переменную темы
     document.documentElement.style.setProperty('--theme-mix', themeMix + '%');
-    document.body.classList.toggle('taskflow-active', isTaskflowActive);
     document.body.classList.toggle('web-mode', webActive);
-  }, [themeMix, isTaskflowActive, webActive]);
+  }, [themeMix, webActive]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {   // Этот эффект вешает обработчик клавиши Escape:
-      if (e.key === 'Escape') {             // закрывает по очереди — сначала карточку агента, потом список агентов, потом задачник
-        if (openAgentId !== null) setOpenAgentId(null);
-        else if (isAgentsOpen) setIsAgentsOpen(false);
-        else if (isTaskflowActive) setIsTaskflowActive(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [openAgentId, isAgentsOpen, isTaskflowActive]);
+  
   useEffect(() => { // Этот эффект срабатывает один раз при появлении компонента и возвращает функцию уборки: снимаем все три таймера, если пользователь ушёл со страницы
     return () => {
       if (appearTimerRef.current) clearTimeout(appearTimerRef.current);
@@ -412,105 +350,9 @@ export default function Home() {   // главный компонент стра
             </button>
           </div>
         </div>
-
-        {activeAgent && (
-          <div className="agent-report">
-            <div className="ar-header">
-              <span className="ar-icon">{activeAgent.icon}</span>
-              <span className="ar-name">{activeAgent.name}</span>
-              <div className={`agent-status ${activeAgent.status === 'pause' ? 'pause' : activeAgent.status === 'error' ? 'error' : ''}`}></div>
-              <button className="icon-btn" onClick={() => setOpenAgentId(null)} style={{ marginLeft: 'auto' }}>
-                <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-              </button>
-            </div>
-            <div className="ar-summary">
-              {activeAgent.summary.map((s, i) => (
-                <div key={i} className="ar-metric"><div className="ar-metric-val">{s.value}</div><div className="ar-metric-label">{s.label}</div></div>
-              ))}
-            </div>
-            <div className="ar-feed-title">Лента действий</div>
-            <div className="ar-feed">
-              {activeAgent.actions.map((a, i) => (
-                <div key={i} className="ar-feed-item"><span className="ar-feed-time">{a.time}</span><span className="ar-feed-text">{a.text}</span></div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
-            <aside className={`right-panel ${isAgentsOpen ? 'agents-open' : ''}${rightCollapsed ? ' collapsed' : ''}`}>
-        {/* Кнопка-стрелка для правой панели: направления зеркальные */}
-        <button
-          className="panel-collapse-btn left-side"
-          onClick={() => setRightCollapsed(prev => !prev)}
-          title={rightCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
-        >
-          <svg viewBox="0 0 24 24">
-            {rightCollapsed
-              ? <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" />
-              : <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" />}
-          </svg>
-        </button>
-        <div className="rp-normal">
-          <div className="rp-neuro">
-
-            <div className="section-title" style={{ marginBottom: 10 }}>Нейрозадачник</div>
-            <button className="expand-btn" onClick={() => setIsTaskflowActive(true)}>
-              Развернуть задачник
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-            <div className="neuro-card">
-              <div className="neuro-header"><span>🏢</span><span>Отдел: Строительство</span><div className="neuro-status"></div></div>
-              <div className="neuro-grid">
-                <div className="neuro-metric"><span className="label">👷 Работников</span><span className="value">6</span></div>
-                <div className="neuro-metric"><span className="label">📋 Задач</span><span className="value">60</span></div>
-                <div className="neuro-metric"><span className="label">✅ Закрыто</span><span className="value">45</span></div>
-                <div className="neuro-metric"><span className="label">⏱ Сэкономлено</span><span className="value">12ч 40м</span></div>
-                <div className="neuro-metric"><span className="label">🚀 Эффективность</span><span className="value" style={{ color: 'var(--status-active)' }}>89%</span></div>
-                <div className="neuro-metric"><span className="label">⚠️ Просрочено</span><span className="value" style={{ color: 'var(--status-error)' }}>2</span></div>
-              </div>
-            </div>
-            <div className="mini-task" onClick={() => setIsTaskflowActive(true)}>
-              <div className="mini-task-title">👷 Иванов — Проверка объекта</div>
-              <div className="mini-task-meta"><span>🟢 В работе</span><span>⏱ 2ч 15мин</span></div>
-            </div>
-            <div className="ai-oneliner">⚠️ <b>ИИ:</b> у Петрова дедлайн через 40 мин — он не успеет</div>
-          </div>
-
-          <div className="agents-trigger" onClick={() => setIsAgentsOpen(true)}>
-            <span className="at-icon">🤖</span>
-            <div className="at-info">
-              <span className="at-name">Агенты</span>
-              <span className="at-count">
-                <span className={`at-dot ${globalDot}`}></span>
-                <span>{systemAgents.length} агента</span>
-              </span>
-            </div>
-            <span className="at-arrow"><svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></span>
-          </div>
-        </div>
-
-        <div className="rp-agents-list">
-          <div className="ral-header">
-            <button className="icon-btn" onClick={() => setIsAgentsOpen(false)}>
-              <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <span className="ral-title">🤖 Агенты</span>
-          </div>
-          <div className="ral-scroll">
-            {systemAgents.map(a => (
-              <div key={a.id} className="agent-card" onClick={() => setOpenAgentId(a.id)}>
-                <div className="agent-header">
-                  <span className="agent-icon">{a.icon}</span>
-                  <span className="agent-name">{a.name}</span>
-                  <div className={`agent-status ${a.status === 'pause' ? 'pause' : a.status === 'error' ? 'error' : ''}`}></div>
-                </div>
-                <div className="agent-last-action"><strong>{a.status === 'active' ? 'Активен' : a.status === 'pause' ? 'Пауза' : 'Ошибка'}</strong> — {a.actions[0].text}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </aside>
+      <TaskflowPanel />   
     </>
   );
 }
