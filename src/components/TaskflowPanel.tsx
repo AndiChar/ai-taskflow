@@ -83,7 +83,23 @@ export default function TaskflowPanel() {
   const [agentDesc, setAgentDesc] = useState("");
   const [writeOpen, setWriteOpen] = useState(false);
   const [calDate, setCalDate] = useState<Date | null>(null);
+    // Состояние для Drag-and-Drop (перетаскивания)
+  const [leftOrder, setLeftOrder] = useState(['workers', 'newTasks', 'myTasks', 'agents']);
+  const [draggedItem, setDraggedItem] = useState<string | null>(null);
 
+  const handleDragStart = (id: string) => setDraggedItem(id);
+  
+  const handleDragEnter = (targetId: string) => {
+    if (!draggedItem || draggedItem === targetId) return;
+    const newOrder = [...leftOrder];
+    const draggedIdx = newOrder.indexOf(draggedItem);
+    const targetIdx = newOrder.indexOf(targetId);
+    newOrder.splice(draggedIdx, 1);
+    newOrder.splice(targetIdx, 0, draggedItem);
+    setLeftOrder(newOrder);
+  };
+  
+  const handleDragEnd = () => setDraggedItem(null);  
   const rpRef = useRef<HTMLElement>(null);
 
   // body.taskflow-active — прячет левую и центральную панели
@@ -258,13 +274,6 @@ export default function TaskflowPanel() {
                 🔔 Уведомления <span className="notif-badge">{NOTIFS.length}</span>
               </button>
               <button className="write-btn" onClick={() => setWriteOpen(true)}>✉️ Написать</button>
-              <select className="recipient-select" defaultValue="🔥 Иванов (12)">
-                <option>🔥 Иванов (12)</option>
-                <option>🔥 Петров (8)</option>
-                <option>👷 Сидоров</option>
-                <option>👷 Козлов</option>
-                <option>📢 Всем</option>
-              </select>
             </div>
 
             <button className="icon-btn" onClick={toggleFullscreen}>
@@ -310,91 +319,147 @@ export default function TaskflowPanel() {
 
           <div className="tf-main-grid">
             <div className="tf-left-col">
+              
+              {/* ─── НАЧАЛО ОБЕРТКИ ДЛЯ СКРОЛЛА ─── */}
+              <div className="tf-left-scroll">
 
-              <div className="tf-section">
-                <div className="tf-section-title">👷 Сейчас в работе</div>
-                <div className="workers-row">
-                  {Object.values(workerGroups).map((group, gi) => {
-                    const stackCount = group.find(w => w.stackCount)?.stackCount;
+                {leftOrder.map((blockId) => {
+                  if (blockId === 'workers') {
                     return (
-                      <div className="worker-stack" key={gi}>
-                        {stackCount && <div className="stack-count">{stackCount}</div>}
-                        {group.map(w => (
-                          <div key={w.id} className={`worker-card status-${w.status}`} style={w.transform ? { transform: w.transform, zIndex: w.zIndex } : undefined}>
-                            <div className="worker-header">
-                              <div className="worker-avatar">{w.avatar}</div>
-                              <div><div className="worker-name">{w.name}</div><div className="worker-role">{w.role}</div></div>
-                            </div>
-                            <div className="worker-task">{w.task}</div>
-                            <div className="worker-stage">{w.stage}</div>
-                            <div className="worker-time">⏱ {w.time}</div>
-                          </div>
-                        ))}
+                      <div 
+                        key="workers" 
+                        draggable 
+                        onDragStart={() => handleDragStart('workers')} 
+                        onDragEnter={() => handleDragEnter('workers')} 
+                        onDragEnd={handleDragEnd}
+                        className={`tf-section ${draggedItem === 'workers' ? 'dragging' : ''}`}
+                      >
+                        <div className="tf-section-title">
+                          👷 Сейчас в работе <span className="drag-handle">⋮⋮</span>
+                        </div>
+                        <div className="workers-row">
+                          {Object.values(workerGroups).map((group, gi) => {
+                            const stackCount = group.find(w => w.stackCount)?.stackCount;
+                            return (
+                              <div className="worker-stack" key={gi}>
+                                {stackCount && <div className="stack-count">{stackCount}</div>}
+                                {group.map(w => (
+                                  <div key={w.id} className={`worker-card status-${w.status}`} style={w.transform ? { transform: w.transform, zIndex: w.zIndex } : undefined}>
+                                    <div className="worker-header">
+                                      <div className="worker-avatar">{w.avatar}</div>
+                                      <div><div className="worker-name">{w.name}</div><div className="worker-role">{w.role}</div></div>
+                                    </div>
+                                    <div className="worker-task">{w.task}</div>
+                                    <div className="worker-stage">{w.stage}</div>
+                                    <div className="worker-time">⏱ {w.time}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
-                  })}
-                </div>
-              </div>
+                  }
 
-              <div className="tasks-row">
-                <div className="tasks-col">
-                  <div className="tf-section-title">📥 Новые задачи</div>
-                  <div className="tasks-col-scroll">
-                    {newTasks.map(t => (
-                      <div key={t.id} className={`new-task-item ${t.priority}`}>
-                        <span className="new-task-priority">{t.priorityLabel}</span>
-                        <div className="new-task-body">
-                          <div className="new-task-name">{t.name}</div>
-                          <div className="new-task-from">{t.from}</div>
-                        </div>
-                        <div className="new-task-actions">
-                          {t.assignees.map((a, i) => (
-                            <button key={i} className="btn-assign" onClick={() => assignTask(t.id)}>{a}</button>
+                                    if (blockId === 'newTasks') {
+                    return (
+                      <div 
+                        key="newTasks" 
+                        draggable 
+                        onDragStart={() => handleDragStart('newTasks')} 
+                        onDragEnter={() => handleDragEnter('newTasks')} 
+                        onDragEnd={handleDragEnd}
+                        className={`tasks-col ${draggedItem === 'newTasks' ? 'dragging' : ''}`}
+                      >
+                        <div className="tf-section-title">📥 Новые задачи <span className="drag-handle">⋮⋮</span></div>
+                        <div className="tasks-col-scroll">
+                          {newTasks.map(t => (
+                            <div key={t.id} className={`new-task-item ${t.priority}`}>
+                              <span className="new-task-priority">{t.priorityLabel}</span>
+                              <div className="new-task-body">
+                                <div className="new-task-name">{t.name}</div>
+                                <div className="new-task-from">{t.from}</div>
+                              </div>
+                              <div className="new-task-actions">
+                                {t.assignees.map((a, i) => (
+                                  <button key={i} className="btn-assign" onClick={() => assignTask(t.id)}>{a}</button>
+                                ))}
+                              </div>
+                            </div>
                           ))}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="tasks-col">
-                  <div className="tf-section-title">👤 Мои задачи</div>
-                  <div className="tasks-col-scroll">
-                    {myTasks.map(t => (
-                      <div key={t.id} className={`my-task-item${t.done ? " done" : ""}`}>
-                        <div className={`my-task-check${t.done ? " done" : ""}`} onClick={() => toggleMyTask(t.id)} />
-                        <div className="my-task-body">
-                          <div className="my-task-name">{t.name}</div>
-                          <div className="my-task-meta">{t.meta}</div>
+                    );
+                  }
+
+                  if (blockId === 'myTasks') {
+                    return (
+                      <div 
+                        key="myTasks" 
+                        draggable 
+                        onDragStart={() => handleDragStart('myTasks')} 
+                        onDragEnter={() => handleDragEnter('myTasks')} 
+                        onDragEnd={handleDragEnd}
+                        className={`tasks-col ${draggedItem === 'myTasks' ? 'dragging' : ''}`}
+                      >
+                        <div className="tf-section-title">👤 Мои задачи <span className="drag-handle">⋮⋮</span></div>
+                        <div className="tasks-col-scroll">
+                          {myTasks.map(t => (
+                            <div key={t.id} className={`my-task-item${t.done ? " done" : ""}`}>
+                              <div className={`my-task-check${t.done ? " done" : ""}`} onClick={() => toggleMyTask(t.id)} />
+                              <div className="my-task-body">
+                                <div className="my-task-name">{t.name}</div>
+                                <div className="my-task-meta">{t.meta}</div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+                    );
+                  }
 
-              <div className="my-agents-section">
-                <div className="tf-section-title" style={{ marginBottom: 8 }}>🤖 Мои агенты ({myAgents.length})</div>
-                <div className="my-agents-grid">
-                  {myAgents.length === 0 && <div style={{ gridColumn: "1/-1", fontSize: 11, color: "var(--text-dim)", textAlign: "center", padding: 12 }}>Нет агентов</div>}
-                  {myAgents.map(a => a.status === "active" ? (
-                    <div key={a.id} className="my-agent-card">
-                      <span className="my-agent-icon">{a.icon}</span>
-                      <div className="my-agent-body"><div className="my-agent-desc">{a.desc}</div></div>
-                      <div className="my-agent-status active" />
-                      <button className="my-agent-run" onClick={() => runAgent(a.id)}>▶</button>
-                      <button className="my-agent-close" onClick={() => closeAgent(a.id)}>✕</button>
-                    </div>
-                  ) : (
-                    <div key={a.id} className="my-agent-card">
-                      <span className="my-agent-icon">✅</span>
-                      <div className="my-agent-body"><div className="my-agent-result">{a.result}</div></div>
-                      <div className="my-agent-status done" />
-                      <button className="my-agent-close" onClick={() => closeAgent(a.id)}>✕</button>
-                    </div>
-                  ))}
-                </div>
-                <button className="btn-add-agent" onClick={() => setCreatorOpen(true)}>+ Создать агента</button>
+                  if (blockId === 'agents') {
+                    return (
+                      <div 
+                        key="agents" 
+                        draggable 
+                        onDragStart={() => handleDragStart('agents')} 
+                        onDragEnter={() => handleDragEnter('agents')} 
+                        onDragEnd={handleDragEnd}
+                        className={`my-agents-section ${draggedItem === 'agents' ? 'dragging' : ''}`}
+                      >
+                        <div className="tf-section-title" style={{ marginBottom: 8 }}>
+                          🤖 Мои агенты ({myAgents.length}) <span className="drag-handle">⋮⋮</span>
+                        </div>
+                        <div className="my-agents-grid">
+                          {myAgents.length === 0 && <div style={{ gridColumn: "1/-1", fontSize: 11, color: "var(--text-dim)", textAlign: "center", padding: 12 }}>Нет агентов</div>}
+                          {myAgents.map(a => a.status === "active" ? (
+                            <div key={a.id} className="my-agent-card">
+                              <span className="my-agent-icon">{a.icon}</span>
+                              <div className="my-agent-body"><div className="my-agent-desc">{a.desc}</div></div>
+                              <div className="my-agent-status active" />
+                              <button className="my-agent-run" onClick={() => runAgent(a.id)}>▶</button>
+                              <button className="my-agent-close" onClick={() => closeAgent(a.id)}>✕</button>
+                            </div>
+                          ) : (
+                            <div key={a.id} className="my-agent-card">
+                              <span className="my-agent-icon">✅</span>
+                              <div className="my-agent-body"><div className="my-agent-result">{a.result}</div></div>
+                              <div className="my-agent-status done" />
+                              <button className="my-agent-close" onClick={() => closeAgent(a.id)}>✕</button>
+                            </div>
+                          ))}
+                        </div>
+                        <button className="btn-add-agent" onClick={() => setCreatorOpen(true)}>+ Создать агента</button>
+                      </div>
+                    );
+                  }
+                  return null;
+                })}
+
               </div>
+              {/* ─── КОНЕЦ ОБЕРТКИ ДЛЯ СКРОЛЛА ─── */}
 
               <div className="ai-input-bar">
                 <span style={{ color: "var(--text-dim)", fontSize: 14 }}>🔍</span>
@@ -410,8 +475,8 @@ export default function TaskflowPanel() {
                 <div className="cal-header">
                   <div className="cal-title">📅 Отдел</div>
                   <div className="cal-nav">
-                    <button onClick={() => setCalDate(d => { const x = new Date(d); x.setMonth(x.getMonth() - 1); return x; })}>‹</button>
-                    <button onClick={() => setCalDate(d => { const x = new Date(d); x.setMonth(x.getMonth() + 1); return x; })}>›</button>
+                    <button onClick={() => setCalDate(d => { const x = new Date(d!); x.setMonth(x.getMonth() - 1); return x; })}>‹</button>
+                    <button onClick={() => setCalDate(d => { const x = new Date(d!); x.setMonth(x.getMonth() + 1); return x; })}>›</button>
                   </div>
                 </div>
                 <div className="cal-events">
@@ -446,7 +511,6 @@ export default function TaskflowPanel() {
 
         </div>
       </div>
-
       {/* ══════════ МОДАЛКА: СОЗДАТЬ АГЕНТА ══════════ */}
       {creatorOpen && (
         <div className="agent-creator-overlay open">

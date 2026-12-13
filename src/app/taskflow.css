@@ -293,3 +293,70 @@ body.tf-fullscreen .icon-fs-exit { display: block; }
 .ral-scroll::-webkit-scrollbar-thumb:hover, .tasks-col-scroll::-webkit-scrollbar-thumb:hover,
 .tf-right-col::-webkit-scrollbar-thumb:hover, .cal-events::-webkit-scrollbar-thumb:hover,
 .ac-body::-webkit-scrollbar-thumb:hover, .write-body::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+/* ═══════ НАСТРОЙКА РАЗМЕРОВ ОКОН (РЕСАЙЗ) ═══════ */
+
+/* Применяем к 4-м блокам: Сейчас в работе, Новые задачи, Мои задачи, Мои агенты */
+.tf-section, 
+.tasks-col, 
+.my-agents-section {
+  resize: vertical;
+  overflow: auto;
+  min-height: 120px;
+  max-height: 60vh; /* ВАЖНО: ограничивает высоту, чтобы уголок не улетал за экран */
+  transition: opacity 0.2s ease, border-color 0.2s ease;
+}
+
+/* Эффект полупрозрачности в момент, когда мы тянем за угол */
+.tf-section:active, 
+.tasks-col:active, 
+.my-agents-section:active {
+  opacity: 0.6;
+  border-color: var(--accent);
+}
+/* ═══════ ФИКСАЦИЯ ПОЛЯ ВВОДА И СКРОЛЛ ═══════ */
+.tf-left-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* Не дает колонке вылезти за пределы экрана */
+}
+
+.tf-left-scroll {
+  flex: 1;
+  overflow-y: auto; /* Включает прокрутку, если контента много */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding-right: 4px; /* Место под скроллбар */
+}
+
+.ai-input-bar {
+  margin-top: auto; 
+  flex-shrink: 0; /* Не дает полю ввода сжаться или уехать вниз */
+}
+
+/* ═══════ DRAG & DROP (ПЕРЕТАСКИВАНИЕ) ═══════ */
+.drag-handle {
+  font-size: 16px;
+  color: var(--text-dim);
+  cursor: grab;
+  margin-left: 8px;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.drag-handle:hover {
+  opacity: 1;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Блок, который сейчас тащат, становится полупрозрачным и с пунктирной рамкой */
+.dragging {
+  opacity: 0.4;
+  border: 1px dashed var(--accent) !important;
+  box-shadow: 0 0 15px var(--focus-glow);
+}
